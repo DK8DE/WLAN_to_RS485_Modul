@@ -254,6 +254,9 @@ static void handle_at_body(const char* body) {
       cmd_err("INVALID_PARAMETER");
       return;
     }
+    // Zuerst NVS, dann WLAN anwenden — sonst geht STA verloren, wenn der SoftAP
+    // beim apply_runtime die UDP-Session reisst und SAVE nie ankommt.
+    app_config_save(cfg);
     wifi_manager_apply_runtime();
     cmd_ok();
     return;
@@ -276,7 +279,8 @@ static void handle_at_body(const char* body) {
       cmd_err("INVALID_PARAMETER");
       return;
     }
-    wifi_manager_apply_runtime();
+    // Nur RAM: apply erst bei WIFIMODE=/SAVE+REBOOT, damit der SoftAP
+    // (typisch 2,4 GHz) beim Setzen von 5G nicht sofort wechselt.
     cmd_ok();
     return;
   }

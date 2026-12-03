@@ -228,7 +228,7 @@ Befehle funktionieren mit und ohne `?` (z. B. `AT+RS485RX?` oder `AT+RS485RX`)
 @UID:OK
 ```
 
-Hinweis: `WIFIMODE=` und `WIFIBAND=` rufen sofort `wifi_manager_apply_runtime()` auf (WLAN neu starten). Im SoftAP-Modus bleibt der AP während `SCAN` erreichbar.
+Hinweis: `WIFIMODE=` speichert nach NVS und ruft dann `wifi_manager_apply_runtime()` auf (WLAN neu starten — SoftAP bricht ab). `WIFIBAND=` ändert nur die Laufzeit-Konfiguration; wirksam wird das Band mit `SAVE`/`REBOOT` bzw. dem nächsten `WIFIMODE=`. Im SoftAP-Modus bleibt der AP während `SCAN` erreichbar.
 
 ---
 

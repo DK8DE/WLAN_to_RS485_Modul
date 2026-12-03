@@ -39,6 +39,8 @@ void app_config_set_factory_defaults(AppConfig* cfg, const DeviceIdentity& id) {
   cfg->wifi_band = WifiBand::BAND_2G; // Auslieferung: SoftAP 2,4 GHz
   cfg->wifi_ssid[0] = '\0';
   cfg->wifi_pass[0] = '\0';
+  cfg->ap_ssid[0] = '\0';  // Werk: ROTOR-<UID>
+  cfg->ap_pass[0] = '\0';  // Werk: SoftAP offen
   cfg->wifi_dhcp = true;
   strncpy(cfg->wifi_ip, "192.168.1.80", sizeof(cfg->wifi_ip) - 1);
   strncpy(cfg->wifi_mask, "255.255.255.0", sizeof(cfg->wifi_mask) - 1);
@@ -92,6 +94,8 @@ bool app_config_load(AppConfig* cfg, const DeviceIdentity& id) {
   cfg->wifi_band = static_cast<WifiBand>(g_prefs.getUChar("wband", static_cast<uint8_t>(cfg->wifi_band)));
   g_prefs.getString("ssid", cfg->wifi_ssid, sizeof(cfg->wifi_ssid));
   g_prefs.getString("pass", cfg->wifi_pass, sizeof(cfg->wifi_pass));
+  g_prefs.getString("apssid", cfg->ap_ssid, sizeof(cfg->ap_ssid));
+  g_prefs.getString("appass", cfg->ap_pass, sizeof(cfg->ap_pass));
   // Legacy APSTA → XOR (STA mit SSID, sonst SoftAP)
   if (cfg->wifi_mode == WifiMode::APSTA) {
     cfg->wifi_mode = (cfg->wifi_ssid[0] != '\0') ? WifiMode::STA : WifiMode::AP;
@@ -149,6 +153,8 @@ bool app_config_save(const AppConfig& cfg) {
   g_prefs.putUChar("wband", static_cast<uint8_t>(c.wifi_band));
   g_prefs.putString("ssid", c.wifi_ssid);
   g_prefs.putString("pass", c.wifi_pass);
+  g_prefs.putString("apssid", c.ap_ssid);
+  g_prefs.putString("appass", c.ap_pass);
   g_prefs.putBool("dhcp", c.wifi_dhcp);
   g_prefs.putString("ip", c.wifi_ip);
   g_prefs.putString("mask", c.wifi_mask);

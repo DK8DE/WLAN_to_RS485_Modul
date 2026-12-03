@@ -28,6 +28,8 @@ struct AppConfig {
   WifiBand wifi_band;
   char wifi_ssid[33];
   char wifi_pass[65];
+  char ap_ssid[33];  // SoftAP-Name; leer = ROTOR-<UID>
+  char ap_pass[65];  // SoftAP-Passwort; leer = offen (Werk)
   bool wifi_dhcp;
   char wifi_ip[16];
   char wifi_mask[16];

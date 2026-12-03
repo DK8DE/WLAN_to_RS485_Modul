@@ -131,7 +131,13 @@ static void stop_softap() {
 }
 
 static void start_ap(WifiBand band) {
-  snprintf(g_ap_ssid, sizeof(g_ap_ssid), "ROTOR-%s", g_identity.uid);
+  const AppConfig& cfg = app_config_runtime_const();
+  if (cfg.ap_ssid[0] != '\0') {
+    strncpy(g_ap_ssid, cfg.ap_ssid, sizeof(g_ap_ssid) - 1);
+    g_ap_ssid[sizeof(g_ap_ssid) - 1] = '\0';
+  } else {
+    snprintf(g_ap_ssid, sizeof(g_ap_ssid), "ROTOR-%s", g_identity.uid);
+  }
 
   const WifiBand ap_band = softap_effective_band(band);
   wifi_manager_apply_band(static_cast<uint8_t>(ap_band));
@@ -139,9 +145,15 @@ static void start_ap(WifiBand band) {
   const int channel =
       (ap_band == WifiBand::BAND_5G) ? kSoftApChannel5g : kSoftApChannel2g;
 
+  // WPA2 braucht mind. 8 Zeichen; kürzer/leer → offenes Netz (wie Auslieferung)
+  const char* ap_pass = nullptr;
+  if (strlen(cfg.ap_pass) >= 8) {
+    ap_pass = cfg.ap_pass;
+  }
+
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1),
                     IPAddress(255, 255, 255, 0));
-  WiFi.softAP(g_ap_ssid, nullptr, channel, 0, 4);
+  WiFi.softAP(g_ap_ssid, ap_pass, channel, 0, 4);
   g_wifi_state = WifiLinkState::AP_UP;
   gpio_status_set_wlan_led(WlanLedMode::AP_BLINK);
 }

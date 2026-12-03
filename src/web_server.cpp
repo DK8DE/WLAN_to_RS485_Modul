@@ -5,6 +5,7 @@
 #include "device_identity.h"
 #include "network_bridge.h"
 #include "system_monitor.h"
+#include "web_assets.h"
 #include "web_content.h"
 #include "wifi_manager.h"
 #include "config_ingress.h"
@@ -177,6 +178,33 @@ static bool require_auth() {
   return true;
 }
 
+static void send_progmem_bin(const char* mime, const uint8_t* data, size_t len) {
+  // Binary PROGMEM — nicht send_P ohne Länge (strlen stoppt bei 0x00).
+  g_web->sendHeader("Cache-Control", "public, max-age=86400");
+  g_web->setContentLength(len);
+  g_web->send(200, mime, "");
+  WiFiClient client = g_web->client();
+  uint8_t chunk[512];
+  size_t off = 0;
+  while (off < len && client.connected()) {
+    const size_t n = (len - off > sizeof(chunk)) ? sizeof(chunk) : (len - off);
+    memcpy_P(chunk, data + off, n);
+    if (client.write(chunk, n) != n) {
+      break;
+    }
+    off += n;
+  }
+}
+
+static void handle_favicon() {
+  // Ohne Auth — Browser lädt Favicon oft ohne Credentials.
+  send_progmem_bin("image/x-icon", WEB_FAVICON, WEB_FAVICON_LEN);
+}
+
+static void handle_logo() {
+  send_progmem_bin("image/jpeg", WEB_LOGO_JPG, WEB_LOGO_JPG_LEN);
+}
+
 static void handle_root() {
   if (!require_auth()) {
     return;
@@ -261,6 +289,8 @@ static void handle_config_get() {
   j += "\"wifi_band\":" + String(static_cast<int>(cfg.wifi_band)) + ",";
   j += "\"wifi_ssid\":\"" + json_escape(cfg.wifi_ssid) + "\",";
   j += "\"has_password\":" + String(cfg.wifi_pass[0] ? "true" : "false") + ",";
+  j += "\"ap_ssid\":\"" + json_escape(cfg.ap_ssid) + "\",";
+  j += "\"has_ap_password\":" + String(cfg.ap_pass[0] ? "true" : "false") + ",";
   j += "\"wifi_dhcp\":" + String(cfg.wifi_dhcp ? "true" : "false") + ",";
   j += "\"wifi_ip\":\"" + json_escape(cfg.wifi_ip) + "\",";
   j += "\"wifi_mask\":\"" + json_escape(cfg.wifi_mask) + "\",";
@@ -321,6 +351,28 @@ static void handle_config_wifi_post() {
     if (tmp[0] != '\0') {
       strncpy(cfg.wifi_pass, tmp, sizeof(cfg.wifi_pass) - 1);
       cfg.wifi_pass[sizeof(cfg.wifi_pass) - 1] = '\0';
+    }
+  }
+
+  if (json_get_string(body, "ap_ssid", tmp, sizeof(tmp))) {
+    strncpy(cfg.ap_ssid, tmp, sizeof(cfg.ap_ssid) - 1);
+    cfg.ap_ssid[sizeof(cfg.ap_ssid) - 1] = '\0';
+  }
+  bool ap_open = false;
+  json_get_bool(body, "ap_open", &ap_open);
+  // SoftAP-Passwort nur bei SoftAP-Speichern leeren — sonst würde STA-Save
+  // (Checkbox „offen“) den Fallback-Schutz ungewollt entfernen.
+  if (ap_open && cfg.wifi_mode == WifiMode::AP) {
+    cfg.ap_pass[0] = '\0';
+  } else if (json_get_string(body, "ap_pass", tmp, sizeof(tmp))) {
+    if (tmp[0] != '\0') {
+      if (strlen(tmp) < 8) {
+        g_web->send(400, "application/json",
+                     "{\"error\":\"SoftAP-Passwort mind. 8 Zeichen (oder offen lassen)\"}");
+        return;
+      }
+      strncpy(cfg.ap_pass, tmp, sizeof(cfg.ap_pass) - 1);
+      cfg.ap_pass[sizeof(cfg.ap_pass) - 1] = '\0';
     }
   }
 
@@ -677,6 +729,8 @@ static void handle_factory_reset() {
 void web_server_begin() {
   g_web = new WebServer(80);
   g_web->on("/", HTTP_GET, handle_root);
+  g_web->on("/favicon.ico", HTTP_GET, handle_favicon);
+  g_web->on("/logo.jpg", HTTP_GET, handle_logo);
   g_web->on("/api/status", HTTP_GET, handle_status);
   g_web->on("/api/config", HTTP_GET, handle_config_get);
   g_web->on("/api/config/wifi", HTTP_POST, handle_config_wifi_post);
