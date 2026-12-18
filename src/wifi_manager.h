@@ -44,6 +44,7 @@ int wifi_manager_scan(bool include_hidden, uint8_t band,
 
 void wifi_manager_apply_band(uint8_t band_mode_enum); // WifiBand
 void wifi_manager_restore_softap();
+bool wifi_manager_softap_up(); // SoftAP läuft (inkl. Captive-DNS)
 
 // Legacy-API (no-op): SoftAP und STA laufen nie gleichzeitig.
 void wifi_manager_set_client_data_mode(bool enable);

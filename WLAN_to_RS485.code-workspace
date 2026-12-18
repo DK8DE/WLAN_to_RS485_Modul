@@ -4,5 +4,11 @@
 			"path": "."
 		}
 	],
-	"settings": {}
+	"settings": {
+		"clangd.path": "C:\\Users\\DK8DE\\.platformio\\packages\\tool-clangd-esp\\bin\\clangd.exe",
+		"clangd.arguments": [
+			"--compile-commands-dir=d:/Rotor/WLAN_to_RS485/.cache/clangd",
+			"--query-driver=C:/Users/DK8DE/.platformio/packages/toolchain-*/bin/*,C:/Users/DK8DE/.platformio/packages/tool-*/bin/*"
+		]
+	}
 }

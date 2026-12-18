@@ -4,6 +4,7 @@
 #include "device_identity.h"
 #include "gpio_status.h"
 
+#include <DNSServer.h>
 #include <WiFi.h>
 #include <stdio.h>
 #include <string.h>
@@ -24,6 +25,8 @@ static uint8_t g_async_scan_band = 0;
 static TaskHandle_t g_async_scan_task = nullptr;
 static uint8_t g_sta_connect_attempts = 0;
 static unsigned long g_sta_last_attempt_ms = 0;
+static DNSServer g_dns;
+static bool g_dns_up = false;
 
 static constexpr uint8_t kStaMaxConnectAttempts = 3;
 static constexpr unsigned long kStaRetryIntervalMs = 10000UL;
@@ -124,7 +127,26 @@ static WifiBand softap_effective_band(WifiBand configured) {
   return configured;
 }
 
+static void stop_captive_dns() {
+  if (g_dns_up) {
+    g_dns.stop();
+    g_dns_up = false;
+  }
+}
+
+static void start_captive_dns() {
+  // Catch-all: jede DNS-Anfrage → SoftAP-IP (Handys bleiben am AP / Captive-Portal)
+  stop_captive_dns();
+  const IPAddress ap_ip = WiFi.softAPIP();
+  if (ap_ip == IPAddress(0, 0, 0, 0)) {
+    return;
+  }
+  g_dns.setTTL(30);
+  g_dns_up = g_dns.start(53, "*", ap_ip);
+}
+
 static void stop_softap() {
+  stop_captive_dns();
   if ((WiFi.getMode() & WIFI_AP) != 0) {
     WiFi.softAPdisconnect(true);
   }
@@ -154,6 +176,7 @@ static void start_ap(WifiBand band) {
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1),
                     IPAddress(255, 255, 255, 0));
   WiFi.softAP(g_ap_ssid, ap_pass, channel, 0, 4);
+  start_captive_dns();
   g_wifi_state = WifiLinkState::AP_UP;
   gpio_status_set_wlan_led(WlanLedMode::AP_BLINK);
 }
@@ -399,6 +422,8 @@ void wifi_manager_restore_softap() {
   start_ap(app_config_runtime_const().wifi_band);
   g_fallback_ap_active = (effective_wifi_mode(app_config_runtime_const()) == WifiMode::STA);
 }
+
+bool wifi_manager_softap_up() { return softap_is_up(); }
 
 void wifi_manager_set_client_data_mode(bool /*enable*/) {
   // Kein AP+STA mehr — SoftAP ist im STA-Modus immer aus.

@@ -205,7 +205,24 @@ static void handle_logo() {
   send_progmem_bin("image/jpeg", WEB_LOGO_JPG, WEB_LOGO_JPG_LEN);
 }
 
+static bool captive_portal_active() { return wifi_manager_softap_up(); }
+
+static void send_captive_redirect() {
+  // Ohne Auth — OS-Probes (Android/iOS/Windows) sonst kein Portal / früher Abbruch.
+  g_web->sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  g_web->sendHeader("Location", "http://192.168.4.1/", true);
+  g_web->send(302, "text/plain", "");
+}
+
 static void handle_root() {
+  // Fremder Host (DNS-Captive) → saubere Portal-URL, sonst Basic-Auth + UI
+  if (captive_portal_active()) {
+    const String host = g_web->hostHeader();
+    if (host.length() > 0 && host.indexOf("192.168.4.1") < 0) {
+      send_captive_redirect();
+      return;
+    }
+  }
   if (!require_auth()) {
     return;
   }
@@ -641,6 +658,10 @@ static void handle_scan_status() {
 }
 
 static void handle_not_found() {
+  if (captive_portal_active()) {
+    send_captive_redirect();
+    return;
+  }
   g_web->send(404, "text/plain", "Not found");
 }
 
